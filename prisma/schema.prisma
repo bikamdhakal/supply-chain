@@ -1,0 +1,118 @@
+// prisma/schema.prisma
+// Off-chain mirror of blockchain data for fast queries and analytics.
+// Source of truth is always the blockchain — Prisma is a cache + extra metadata.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Enums mirror the contract ──────────────────────────────────
+
+enum ActorRole {
+  FARMER
+  PROCESSOR
+  DISTRIBUTOR
+  RETAILER
+  CUSTOMS
+  AUDITOR
+}
+
+enum ProductCategory {
+  AGRICULTURE
+  LIVESTOCK
+  TEXTILE
+  HANDICRAFT
+  MEDICINE
+}
+
+enum TrackingStatus {
+  HARVESTED
+  PROCESSED
+  IN_TRANSIT
+  AT_WAREHOUSE
+  CUSTOMS_CLEARED
+  AT_RETAILER
+  SOLD
+}
+
+enum CertType {
+  ORGANIC
+  FOOD_SAFETY
+  CUSTOMS_CLEARANCE
+  COLD_CHAIN
+  FAIR_TRADE
+}
+
+// ── Models ─────────────────────────────────────────────────────
+
+model Actor {
+  id           String    @id            // bytes32 actorId from contract
+  wallet       String    @unique
+  name         String
+  location     String
+  role         ActorRole
+  isVerified   Boolean   @default(false)
+  registeredAt DateTime
+  createdAt    DateTime  @default(now())
+
+  products     Product[]
+  checkpoints  Checkpoint[]
+
+  @@map("actors")
+}
+
+model Product {
+  id          String          @id       // bytes32 productId from contract
+  name        String
+  category    ProductCategory
+  origin      String
+  createdById String
+  quantity    Int
+  unit        String
+  metaHash    String?                   // IPFS CID
+  createdAt   DateTime
+  syncedAt    DateTime        @default(now())
+
+  createdBy    Actor         @relation(fields: [createdById], references: [id])
+  checkpoints  Checkpoint[]
+  certificates Certificate[]
+
+  @@map("products")
+}
+
+model Checkpoint {
+  id          String         @id        // bytes32 checkpointId from contract
+  productId   String
+  actorId     String
+  status      TrackingStatus
+  location    String
+  notes       String?
+  timestamp   DateTime
+  syncedAt    DateTime       @default(now())
+
+  product     Product        @relation(fields: [productId], references: [id])
+  actor       Actor          @relation(fields: [actorId], references: [id])
+
+  @@map("checkpoints")
+}
+
+model Certificate {
+  id        String   @id             // bytes32 certId from contract
+  productId String
+  issuedById String
+  certType  CertType
+  issuedAt  DateTime
+  expiresAt DateTime?
+  isValid   Boolean  @default(true)
+  docHash   String?                  // IPFS CID of PDF
+  syncedAt  DateTime @default(now())
+
+  product   Product  @relation(fields: [productId], references: [id])
+
+  @@map("certificates")
+}

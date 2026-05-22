@@ -1,0 +1,41 @@
+{
+  "_format": "hh-sol-cache-2",
+  "files": {
+    "/Users/bikramdhakal/Downloads/nepal-supply-chain/contracts/SupplyChainMVP.sol": {
+      "lastModificationDate": 1779366523920,
+      "contentHash": "8a35ef3e69acf670fe02ab039ee6a000",
+      "sourceName": "contracts/SupplyChainMVP.sol",
+      "solcConfig": {
+        "version": "0.8.20",
+        "settings": {
+          "optimizer": {
+            "enabled": true,
+            "runs": 200
+          },
+          "evmVersion": "paris",
+          "outputSelection": {
+            "*": {
+              "*": [
+                "abi",
+                "evm.bytecode",
+                "evm.deployedBytecode",
+                "evm.methodIdentifiers",
+                "metadata"
+              ],
+              "": [
+                "ast"
+              ]
+            }
+          }
+        }
+      },
+      "imports": [],
+      "versionPragmas": [
+        "^0.8.20"
+      ],
+      "artifacts": [
+        "SupplyChainMVP"
+      ]
+    }
+  }
+}

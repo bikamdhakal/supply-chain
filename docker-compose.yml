@@ -1,0 +1,90 @@
+version: '3.9'
+
+services:
+
+  # ── PostgreSQL ───────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: sc_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB:       supply_chain
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ── Quorum dev node (single-node, zero gas) ──────────────────
+  # Uses GoQuorum's official image. Replace with a multi-node
+  # setup (quorum-dev-quickstart) for a realistic validator network.
+  quorum:
+    image: quorumengineering/quorum:23.4.0
+    container_name: sc_quorum
+    restart: unless-stopped
+    ports:
+      - '8545:8545'   # JSON-RPC
+      - '8546:8546'   # WebSocket
+    volumes:
+      - quorum_data:/data
+      - ./docker/quorum:/config
+    command: >
+      --datadir /data
+      --networkid 1337
+      --nodiscover
+      --port 30303
+      --http
+      --http.addr 0.0.0.0
+      --http.port 8545
+      --http.corsdomain '*'
+      --http.api admin,eth,debug,miner,net,txpool,personal,web3
+      --ws
+      --ws.addr 0.0.0.0
+      --ws.port 8546
+      --ws.origins '*'
+      --mine
+      --miner.threads 1
+      --allow-insecure-unlock
+      --verbosity 3
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf http://localhost:8545 -d ''{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}'' -H ''Content-Type: application/json'' || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  # ── Fastify API ──────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sc_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      quorum:
+        condition: service_healthy
+    ports:
+      - '3000:3000'
+    env_file: .env
+    environment:
+      NODE_ENV:     production
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/supply_chain
+      RPC_URL:      http://quorum:8545
+    volumes:
+      - ./deployed.json:/app/deployed.json:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf http://localhost:3000/api/v1/health || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+  quorum_data:
